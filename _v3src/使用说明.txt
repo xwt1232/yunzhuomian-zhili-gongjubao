@@ -1,0 +1,66 @@
+﻿锐捷云桌面 完全治理工具 v3.3（U盘便携版）
+==================================================
+
+【治理范围：三套件】
+本工具覆盖锐捷教室环境的全部三套软件（v3 新增第三套）：
+  1. RG-CloudManagerRemote（云桌面教学管理 9.3.x）
+     - 4 服务 + daemon 30秒守护 + 3 条防火墙入站放行（远程拉起通道）
+  2. RG-APPL（应用分层/个性化 3.0.1.x）
+     - 3 服务（含 LogonNotify 登录钩子）+ 4 驱动（含 applayer_control 内核管控）
+  3. RCC-Guest-Tool（VDI/VOI Guest 组件）★ v3 新增
+     - rjservice（自保护，自动拉起 RJAgent/ESTRAToolUI/RJvMsgDisp，监听 5051）
+     - ESTRemoteService（远程协助通道，配 ESTService_FireWall 防火墙放行规则）
+     - RjUsbFilter（USB管控驱动）、dfmirage（屏幕镜像驱动）
+     - AppInit_DLLs 全局注入：RCD_AppInit.dll 被加载进每一个 GUI 程序 ★ v3 新增
+     - 网卡 WOL：魔术封包/样式比对/S5 关机唤醒 ★ v3 新增
+
+【怎么用】
+双击「双击运行.bat」→ 管理员授权 → 菜单按 1 = 完全治理
+
+【菜单 1 完全治理清单】
+  第1步   结束所有锐捷相关进程（防互相拉起）
+  第2步   禁用云桌面 4 服务
+  第3步   禁用 RG-APPL 3 服务 + 4 驱动
+  第3.5步 禁用 RCC 2 服务（rjservice 自保护需管理员）+ 2 驱动，杀 RCC 全部子进程
+  第3.6步 关闭 AppInit_DLLs 全局注入（LoadAppInit_DLLs=0）
+  第3.7步 关闭所有网卡 WOL（魔术封包/样式比对/S5）
+  第4步   防火墙：4 条放行规则全改 Block + 新增教学网段 10.168/16 入站全阻止
+  第5步   拆 daemon.ini：client 与 CMDaemonMaintainer 拉起路径全部失效 + poweron=false
+  第6步   清理 Run 自启键值
+
+【菜单 2 恢复原厂】
+  优先按 baseline_state.json 原厂基线逐项还原（服务 Start 值、防火墙、AppInit、WOL）
+  没有基线时按「已知原厂默认值」兜底 + 防火墙回 Allow + 删附加规则 + 还原 daemon.ini + AppInit 回 1
+
+【菜单 4 彻底删除】（不可逆）
+  删 3 套件的服务注册 + 防火墙规则 + 程序目录
+  另有正规卸载入口：
+    C:\Program Files (x86)\RG-CloudManagerRemote\CMUninstaller.exe
+    C:\Program Files (x86)\RCC-Guest-Tool\Uninstall.exe
+
+【实测结论（本机验证）】
+  - 杀 RJService 后其子进程 RJAgent/ESTRAToolUI 全灭、5051 端口关闭、无复活
+  - AppInit_DLLs=0 立即生效（新启动的 GUI 进程不再注入）
+  - WOL 三项已确认关闭
+  - applayer_control 驱动停止被拒（自保护），禁用后重启不再加载
+
+【v3.1 修复】
+  - 禁用服务改为「先全停、再逐个禁用」，失败自动重试3次并写注册表兜底
+  - 上一版在同伴守护进程还活着时，CloudManagerDaemon 的禁用会被瞬间改回（屏幕显示[失败]）
+    → 直接回菜单再按 1 重跑即可成功
+
+【v3.2 优化】
+  - 修菜单 [0] 退不出去（switch 里的 break 只跳出 switch）→ 改为 exit
+  - 菜单标题从 v2 改为 v3.2
+  - 状态页新增「已禁用 x/15」「LoadAppInit_DLLs」；进程检查补上 RCC 目录
+  - 修复状态页服务标签（已禁用/手动/自动）不显示（hashtable 整数键查不到的 bug）
+  - 新增 [5] 只补漏：把还 Start≠4 的服务单独重试一次，不用整轮重跑
+  - 彻底删除补上漏掉的 RCC-Guest-Tool 目录
+  - 每次运行自动写 logs\run-*.log 日志
+
+【v3.3 新增：原厂基线快照 + WOL 回滚】
+  - 第一次按 1 时（治理前）自动把原厂状态存到同目录 baseline_state.json：
+    15 个服务/驱动的 Start 值 + 防火墙规则 Action/Enabled + 两份 LoadAppInit_DLLs + 网卡 WOL 三项
+  - 菜单 2 恢复时直接读这份基线逐项还原（包括 WOL 三项原值），比“猜默认值”准
+  - 若已有服务是禁用状态（治理过），不会写基线（防止把“已禁用的值”当成原厂）
+    —— 这种情况菜单 2 仍可按内置「已知原厂默认值」表恢复（4 个 RG-APPL 驱动原值未记录，回 Manual）
